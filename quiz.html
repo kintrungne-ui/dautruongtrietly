@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đấu Trường Thời Đồ Đá - Tày Trưởng</title>
+    <style>
+        body { margin: 0; background: #2b1d0e; color: #f2e2ba; font-family: 'Courier New', Courier, monospace; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        canvas { border: 8px solid #4a3721; box-shadow: 0 0 50px rgba(0,0,0,0.8); border-radius: 5px; background: #3d2b19; }
+        #overlay { position: absolute; width: 800px; height: 600px; pointer-events: none; display: flex; flex-direction: column; padding: 25px; box-sizing: border-box; }
+        .menu-box { position: absolute; pointer-events: auto; background: rgba(43, 29, 14, 0.95); padding: 40px; border: 4px solid #8b4513; border-radius: 10px; text-align: center; color: #f2e2ba; box-shadow: 0 0 20px #000; }
+        input { padding: 12px; font-size: 18px; background: #f2e2ba; border: 2px solid #8b4513; width: 250px; margin-bottom: 20px; font-weight: bold; }
+        button { padding: 10px 25px; background: #8b4513; color: #f2e2ba; border: none; cursor: pointer; font-size: 18px; font-weight: bold; margin: 5px; border-bottom: 4px solid #4a270d; }
+        button:hover { background: #a0522d; margin-top: 7px; border-bottom: 2px solid #4a270d; }
+        .hud-text { font-size: 20px; font-weight: bold; text-shadow: 2px 2px #000; color: #ffcc00; }
+    </style>
+</head>
+<body>
+
+    <canvas id="game" width="800" height="600"></canvas>
+
+    <div id="start-screen" class="menu-box">
+        <h1 style="color:#ff6600; text-shadow: 3px 3px #000;">KỶ NGUYÊN ĐỒ ĐÁ</h1>
+        <p>Hành trình tìm hiểu Hình thái Kinh tế - Xã hội</p>
+        <input type="text" id="p-name" placeholder="Tên bộ lạc..." maxlength="12"><br>
+        <div style="margin: 20px 0;">
+            <button onclick="pick('🦴 Tày Trưởng')">🦴</button>
+            <button onclick="pick('🏹 Thợ Săn')">🏹</button>
+            <button onclick="pick('🔥 Pháp Sư')">🔥</button>
+        </div>
+        <button id="go-btn" style="width: 100%; background:#d2691e">BẮT ĐẦU SĂN KIẾN THỨC</button>
+    </div>
+
+    <div id="overlay" style="display:none">
+        <div style="display:flex; justify-content:space-between">
+            <div id="player-tag" class="hud-text">🛡️ Bộ lạc: ---</div>
+            <div class="hud-text">CÂU: <span id="q-idx">1</span>/40</div>
+            <div class="hud-text">THỊT: <span id="q-score">0</span></div>
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const startScreen = document.getElementById('start-screen');
+
+// DỮ LIỆU 40 CÂU HỎI
+const questions = [
+    {q: "Sản xuất vật chất đóng vai trò gì?", a: ["Cơ sở duy nhất", "Nền tảng đời sống xã hội", "Phụ thuộc ý thức", "Mục tiêu cuối cùng"], c: 1},
+    {q: "Phương thức sản xuất là sự thống nhất giữa:", a: ["CSHT và KTTT", "LLSX và QHSX", "Tồn tại và Ý thức", "Người và Công cụ"], c: 1},
+    {q: "LLSX biểu hiện mối quan hệ giữa:", a: ["Người với người", "Người với tự nhiên", "Các giai cấp", "Kinh tế và Chính trị"], c: 1},
+    {q: "Yếu tố nào KHÔNG thuộc LLSX?", a: ["Người lao động", "Công cụ", "Sở hữu tư liệu sản xuất", "Đối tượng lao động"], c: 2},
+    {q: "Thước đo trình độ chinh phục tự nhiên?", a: ["Người lao động", "Công cụ lao động", "Đối tượng", "Khoa học"], c: 1},
+    {q: "Tại sao khoa học là LLSX trực tiếp?", a: ["Tạo ra mọi thứ", "Kết tinh vào mọi yếu tố sản xuất", "Nhà khoa học làm công nhân", "Thay thế con người"], c: 1},
+    {q: "QHSX biểu hiện quan hệ giữa:", a: ["Người và Tự nhiên", "Người với Người trong sản xuất", "Tư tưởng chính trị", "Các quốc gia"], c: 1},
+    {q: "Mặt quyết định trong QHSX?", a: ["Quản lý", "Phân phối", "Sở hữu tư liệu sản xuất", "Tiêu dùng"], c: 2},
+    {q: "Quy luật cơ bản của lịch sử?", a: ["QHSX phù hợp trình độ LLSX", "Đấu tranh giai cấp", "Tồn tại quyết định ý thức", "Quy luật giá trị"], c: 0},
+    {q: "Khi QHSX lỗi thời sẽ:", a: ["Thúc đẩy LLSX", "Kìm hãm LLSX", "Không ảnh hưởng", "Xóa bỏ LLSX"], c: 1},
+    {q: "Cấu trúc Hình thái KT-XH gồm:", a: ["LLSX, CSHT, KTTT", "Kinh tế, Chính trị, Văn hóa", "Giai cấp thống trị - bị trị", "Tư bản và Lao động"], c: 0},
+    {q: "Cơ sở hạ tầng là:", a: ["Điện, đường, trường, trạm", "Tổng hợp các QHSX", "Tư tưởng pháp quyền", "Năng lực công nhân"], c: 1},
+    {q: "Thành phần chủ đạo trong CSHT?", a: ["QHSX tàn dư", "QHSX thống trị", "QHSX mầm mống", "Các thành phần ngang nhau"], c: 1},
+    {q: "KTTT bao gồm:", a: ["Tư tưởng và thiết chế tương ứng", "Nhà máy xí nghiệp", "Quan hệ thị trường", "Tài nguyên"], c: 0},
+    {q: "Mối quan hệ CSHT và KTTT?", a: ["KTTT quyết định CSHT", "CSHT quyết định KTTT", "Độc lập hoàn toàn", "KTTT luôn kìm hãm"], c: 1},
+    {q: "CSHT quyết định KTTT thể hiện ở:", a: ["Sinh ra KTTT tương ứng", "KTTT thay đổi trước", "Thay đổi cùng lúc", "KTTT không đổi"], c: 0},
+    {q: "Chức năng xã hội của KTTT?", a: ["Xây nhà máy", "Duy trì bảo vệ CSHT sinh ra nó", "Xóa bỏ QHSX", "Gây hỗn loạn"], c: 1},
+    {q: "Sự phát triển các hình thái KT-XH là quá trình:", a: ["Lịch sử - tự nhiên", "Ngẫu nhiên", "Chủ quan", "Định mệnh"], c: 0},
+    {q: "Giá trị học thuyết HT KT-XH?", a: ["Cách làm giàu", "Giải thích lịch sử duy vật", "Xã hội không đổi", "Dự đoán ngày giờ"], c: 1},
+    {q: "Tiêu chuẩn phân biệt các HT KT-XH?", a: ["Tôn giáo", "QHSX đặc trưng", "Dân số", "Ý muốn cá nhân"], c: 1},
+    {q: "Yếu tố động nhất của LLSX?", a: ["Người lao động", "Công cụ lao động", "Đối tượng", "Tri thức"], c: 1},
+    {q: "Sự phù hợp QHSX và LLSX là:", a: ["Giống hệt nhau", "Tạo địa bàn cho LLSX phát triển", "QHSX lạc hậu hơn", "QHSX cực tiên tiến"], c: 1},
+    {q: "LLSX quyết định QHSX ở:", a: ["Sự hình thành và biến đổi", "Mọi tư tưởng", "Chỉ phân phối", "Sở thích cá nhân"], c: 0},
+    {q: "Nguyên nhân cách mạng xã hội?", a: ["Thế lực bên ngoài", "Mâu thuẫn LLSX và QHSX", "Nghèo khổ", "Tôn giáo"], c: 1},
+    {q: "Mặt QHSX tác động trực tiếp lợi ích?", a: ["Sở hữu", "Quản lý", "Phân phối", "Tiêu dùng"], c: 2},
+    {q: "Tính chất của LLSX?", a: ["Cá nhân và Xã hội", "Tôn giáo và Khoa học", "Tốt và Xấu", "Ổn định"], c: 0},
+    {q: "KTTT tác động CSHT theo hướng:", a: ["Luôn tích cực", "Thúc đẩy hoặc kìm hãm", "Chỉ phá hủy", "Không tác động"], c: 1},
+    {q: "Sự thay đổi KTTT so với CSHT:", a: ["Ngay lập tức", "Chậm hơn, có độ trễ", "KTTT trước", "Không đổi"], c: 1},
+    {q: "LLSX trong HT KT-XH là:", a: ["Nội dung vật chất", "Hình thức pháp lý", "Ý thức hệ", "Quan hệ kinh tế"], c: 0},
+    {q: "Giải quyết mâu thuẫn LLSX-QHSX qua:", a: ["Cầu nguyện", "Cách mạng xã hội", "Thỏa hiệp", "Giữ nguyên"], c: 1},
+    {q: "Bộ phận quyền lực nhất trong KTTT?", a: ["Giáo hội", "Nhà nước", "Hội nghệ sĩ", "Trường học"], c: 1},
+    {q: "HT KT-XH đầu tiên?", a: ["Nô lệ", "Công xã nguyên thủy", "Phong kiến", "Tư bản"], c: 1},
+    {q: "Sự thay thế các HT KT-XH theo:", a: ["Dân trí", "Trình độ LLSX", "Dân số", "Tâm lý"], c: 1},
+    {q: "Nhân tố thắng lợi của chế độ mới?", a: ["Vũ khí", "Năng suất lao động cao hơn", "Ủng hộ quốc tế", "May mắn"], c: 1},
+    {q: "Tư liệu sản xuất gồm:", a: ["Đối tượng và Tư liệu lao động", "Con người và Máy", "Tiền và Vàng", "Kỹ năng"], c: 0},
+    {q: "Sản xuất vật chất là kết hợp:", a: ["Sức lao động và TLSX", "Lý luận và Thực tiễn", "Mua và Bán", "Nhà nước - Dân"], c: 0},
+    {q: "Biến đổi KTTT diễn ra:", a: ["Mất ngay", "Không đổi", "Nhanh chậm tùy bộ phận", "Độc lập"], c: 2},
+    {q: "Đối tượng lao động là:", a: ["Máy móc", "Vật bị tác động", "Kỹ năng", "Xe cộ"], c: 1},
+    {q: "LLSX là nội dung, QHSX là hình thức nghĩa là:", a: ["Hình thức quyết định", "Nội dung quyết định hình thức", "Tách rời", "Không cần nhau"], c: 1},
+    {q: "HT KT-XH chứng minh xã hội:", a: ["Vĩnh cửu", "Quay lại đồ đá", "Tiến hóa có quy luật", "Rập khuôn"], c: 2}
+];
+
+let state = "MENU"; 
+let pName = "Người Lạ";
+let avatar = "🦴 Tày Trưởng";
+let current = 0;
+let score = 0;
+let particles = [];
+let fireFrame = 0;
+let leaderboard = JSON.parse(localStorage.getItem('neu_cave_rank')) || [];
+
+function pick(char) { avatar = char; }
+
+document.getElementById('go-btn').onclick = () => {
+    pName = document.getElementById('p-name').value || "Người Hang";
+    document.getElementById('player-tag').innerText = `🏷️ ${avatar}: ${pName}`;
+    startScreen.style.display = 'none';
+    document.getElementById('overlay').style.display = 'flex';
+    state = "PLAYING";
+};
+
+function draw() {
+    ctx.fillStyle = "#3d2b19";
+    ctx.fillRect(0, 0, 800, 600);
+    
+    fireFrame += 0.2;
+    drawFire(400, 580, 40 + Math.sin(fireFrame)*5);
+
+    if (state === "PLAYING") {
+        const q = questions[current];
+        ctx.fillStyle = "#f2e2ba"; ctx.font = "bold 24px 'Courier New'";
+        ctx.textAlign = "center";
+        wrapText(q.q, 400, 100, 700);
+
+        ctx.textAlign = "left";
+        q.a.forEach((txt, i) => {
+            const y = 200 + i*80;
+            ctx.fillStyle = "#4a3721";
+            ctx.strokeStyle = "#8b4513";
+            ctx.lineWidth = 3;
+            ctx.fillRect(100, y, 600, 60);
+            ctx.strokeRect(100, y, 600, 60);
+            
+            ctx.fillStyle = "#f2e2ba"; ctx.font = "18px 'Courier New'";
+            ctx.fillText(`${String.fromCharCode(65+i)}. ${txt}`, 130, y + 35);
+        });
+    } else if (state === "RANK") {
+        ctx.fillStyle = "#ff6600"; ctx.font = "bold 40px 'Courier New'"; ctx.textAlign = "center";
+        ctx.fillText("Huyền Thoại Bộ Lạc", 400, 100);
+        leaderboard.slice(0, 5).forEach((e, i) => {
+            ctx.fillStyle = "#f2e2ba"; ctx.font = "20px 'Courier New'";
+            ctx.fillText(`${i+1}. ${e.char} ${e.name} - ${e.score} Thịt`, 400, 180 + i*40);
+        });
+        ctx.fillStyle = "#ffcc00"; ctx.fillText("Click để hồi sinh", 400, 500);
+    }
+
+    particles.forEach((p, i) => {
+        p.y -= p.speed; p.x += Math.sin(p.y/20); p.life--;
+        ctx.fillStyle = p.c; ctx.globalAlpha = p.life/40;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+        if(p.life <= 0) particles.splice(i, 1);
+    });
+    ctx.globalAlpha = 1;
+
+    requestAnimationFrame(draw);
+}
+
+function drawFire(x, y, size) {
+    ctx.fillStyle = "#ff3300";
+    ctx.beginPath(); ctx.moveTo(x-size, y); ctx.quadraticCurveTo(x, y-size*2, x+size, y); ctx.fill();
+    ctx.fillStyle = "#ffcc00";
+    ctx.beginPath(); ctx.moveTo(x-size/2, y); ctx.quadraticCurveTo(x, y-size*1.2, x+size/2, y); ctx.fill();
+    if(Math.random() > 0.8) particles.push({x: x + (Math.random()-0.5)*size, y: y-20, speed: 2, life: 40, r: Math.random()*4, c: "#ff6600"});
+}
+
+function wrapText(text, x, y, maxW) {
+    let words = text.split(' '), line = '';
+    words.forEach(w => {
+        if(ctx.measureText(line + w).width > maxW) { ctx.fillText(line, x, y); line = w + ' '; y += 35; }
+        else line += w + ' ';
+    });
+    ctx.fillText(line, x, y);
+}
+
+canvas.onclick = (e) => {
+    if(state === "RANK") { location.reload(); return; }
+    if(state !== "PLAYING") return;
+
+    const rect = canvas.getBoundingClientRect();
+    const my = e.clientY - rect.top;
+    const clickedIdx = Math.floor((my - 200) / 80);
+
+    if(clickedIdx >= 0 && clickedIdx < 4) {
+        if(clickedIdx === questions[current].c) {
+            score += 10;
+        }
+        current++;
+        if(current >= questions.length) {
+            state = "RANK";
+            leaderboard.push({name: pName, char: avatar.split(' ')[0], score: score});
+            leaderboard.sort((a,b) => b.score - a.score);
+            localStorage.setItem('neu_cave_rank', JSON.stringify(leaderboard));
+        } else {
+            document.getElementById('q-idx').innerText = current + 1;
+            document.getElementById('q-score').innerText = score;
+        }
+    }
+}
+
+draw();
+</script>
+</body>
+</html>
